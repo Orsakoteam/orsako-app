@@ -9,6 +9,7 @@ import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 /** Tests set this to the day their numbers are from. */
@@ -99,13 +100,20 @@ class Orsako(private val files: File) {
         }
     }
 
+    /** An answer in a shape we do not know must not close the app. */
+    private suspend fun <T> understand(work: suspend () -> T): T = try {
+        work()
+    } catch (e: JSONException) {
+        throw Trouble("Orsako answered in a way this version does not understand. Look for an update.")
+    }
+
     private suspend fun <T> kept(name: String, read: (String) -> T, show: (T) -> Unit) {
         val file = File(files, name)
         val old = withContext(Dispatchers.IO) { runCatching { read(file.readText()) }.getOrNull() }
         if (old != null) show(old)
         try {
             val text = send("/$name")
-            show(withContext(Dispatchers.Default) { read(text) })
+            show(understand { withContext(Dispatchers.Default) { read(text) } })
             withContext(Dispatchers.IO) { file.writeText(text) }
         } catch (e: Trouble) {
             if (old == null) throw e
@@ -122,10 +130,10 @@ class Orsako(private val files: File) {
     suspend fun models(show: (List<Ai>) -> Unit) = kept("data.json", { JSONObject(it).getJSONArray("models").list { m -> Ai(m.getString("id"), m.getString("name"), m.getString("maker")) } }, show)
 
     /** Everything published about this asset, by the name of the measure. */
-    suspend fun numbers(asset: Asset, keys: Collection<String> = asset.kind.measures.keys): Map<String, Source> {
+    suspend fun numbers(asset: Asset, keys: Collection<String> = asset.kind.measures.keys): Map<String, Source> = understand {
         val body = JSONObject().put("ids", JSONArray(keys.map { "${asset.id}|$it" }))
         val got = JSONObject(send("/api/numbers", body)).getJSONArray("sources").list(::readSource).filter { it.periods.isNotEmpty() }.associateBy { it.evidence.measure }
-        return keys.mapNotNull { key -> got[asset.kind.measures[key]]?.let { key to it } }.toMap()
+        keys.mapNotNull { key -> got[asset.kind.measures[key]]?.let { key to it } }.toMap()
     }
 
     /** Tells us that an answer was wrong or harmful. Sent only when someone asks for it. */
@@ -133,8 +141,8 @@ class Orsako(private val files: File) {
         send("/api/report", JSONObject().put("model", model).put("question", question.take(2000)).put("answer", answer.take(8000)))
     }
 
-    suspend fun ask(model: String, said: List<Pair<Boolean, String>>): Reply {
-        val messages = JSONArray(said.takeLast(11).map { (me, text) -> JSONObject().put("role", if (me) "user" else "assistant").put("content", text.take(2000)) })
+    suspend fun ask(model: String, said: List<Pair<Boolean, String>>): Reply = understand {
+        val messages = JSONArray(said.map { (me, text) -> JSONObject().put("role", if (me) "user" else "assistant").put("content", text.take(2000)) })
         val o = JSONObject(send("/api/chat", JSONObject().put("model", model).put("messages", messages)))
         val sources = o.optJSONArray("sources")?.list { it.getString("id") to readSource(it) }.orEmpty().toMap()
         val checks = o.optJSONArray("checks")?.list { it }.orEmpty().filter { it.getString("kind") == "rule" }.mapNotNull { c ->
@@ -146,7 +154,7 @@ class Orsako(private val files: File) {
             val r = makeReason(c.text("asset") ?: s.evidence.name, s.evidence, rule, if (rule == Rule.FALL) -above else above, today())
             r.statement to judge(r, s.periods, today()).status
         }
-        return Reply(o.getString("text"), checks, o.optJSONArray("notOurs")?.let { a -> (0 until a.length()).map(a::getString) }.orEmpty())
+        Reply(o.getString("text"), checks, o.optJSONArray("notOurs")?.let { a -> (0 until a.length()).map(a::getString) }.orEmpty())
     }
 }
 

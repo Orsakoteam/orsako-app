@@ -134,7 +134,9 @@ class Home(private val orsako: Orsako, private val shelf: Shelf, private val sco
         waiting = true
         scope.launch {
             try {
-                val reply = orsako.ask(m.id, said.filter { !it.failed }.map { it.me to it.text })
+                // A question that got no answer is not part of the talk.
+                val talk = said.filterIndexed { i, s -> !s.failed && said.getOrNull(i + 1)?.failed != true }.map { it.me to it.text }
+                val reply = orsako.ask(m.id, talk.takeLast(11).dropWhile { !it.first })
                 said += Said(false, reply.text, reply)
             } catch (e: Trouble) {
                 said += Said(false, e.message!!, failed = true)

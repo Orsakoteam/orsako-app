@@ -30,14 +30,22 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: solana, tasks: assembleSolanaRelease }
+          - { name: play, tasks: assemblePlayRelease bundlePlayRelease }
+          - { name: lint, tasks: lintPlayRelease }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 21, cache: gradle }
-      - run: gradle --no-daemon assembleRelease bundlePlayRelease lintPlayRelease
+      - run: gradle --no-daemon ${{ matrix.tasks }}
       - uses: actions/upload-artifact@v7
+        if: matrix.name != 'lint'
         with:
-          name: orsako-android
+          name: orsako-${{ matrix.name }}
           path: |
             app/build/outputs/apk/**/*.apk
             app/build/outputs/bundle/**/*.aab
