@@ -107,7 +107,7 @@ private fun AssetRow(a: Asset, q: Quote?, onOpen: () -> Unit) {
     Row(Modifier.fillMaxWidth().press(onClick = onOpen).padding(horizontal = 20.dp, vertical = 14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Words(a.ticker, type(22, 760, 112f), lines = 1)
-            Words(q?.let { "${a.name}, ${it.source.evidence.measure}" } ?: a.name, type(15, color = Soft), Modifier.padding(top = 1.dp), 1)
+            Words(q?.let { "${a.name}, ${it.source.evidence.measure.substringBefore(" paid")}" } ?: a.name, type(15, color = Soft), Modifier.padding(top = 1.dp), 1)
         }
         if (q != null) {
             Thread(q.source.periods.map { it.usd }, color, Modifier.width(76.dp).height(38.dp))

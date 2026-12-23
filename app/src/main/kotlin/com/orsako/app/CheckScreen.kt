@@ -77,6 +77,8 @@ private val MONTH = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH)
 private fun String.nice(how: DateTimeFormatter = DAY) = LocalDate.parse(this).format(how)
 private fun round2(n: Double) = BigDecimal(n).round(MathContext(2)).toDouble()
 
+private val ISO = Regex("\\d{4}-\\d{2}-\\d{2}")
+
 private const val SHOWN = 10
 
 private enum class Part { MEASURE, RULE, LIMIT }
@@ -115,7 +117,7 @@ fun CheckScreen(home: Home, d: Draft) {
             } else {
                 Chart(d, reason, source, color)
                 val held = source.periods.takeLast(SHOWN).mapNotNull { if (reason.test.dollars) it.usd else it.growth }
-                Words(verdict.why, type(18, 520), side.padding(top = 22.dp))
+                Words(verdict.why.replace(ISO) { it.value.nice() }, type(18, 520), side.padding(top = 22.dp))
                 Words("It held in ${held.count { it > reason.test.above }} of the last ${held.size} ${source.evidence.per}s. Two misses in a row break it.", type(16, color = Soft), side.padding(top = 10.dp))
                 nextOn(source.evidence, source.periods)?.let { Words("The next number comes around ${it.nice()}.", type(16, color = Soft), side.padding(top = 10.dp)) }
                 Words(

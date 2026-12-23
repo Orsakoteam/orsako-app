@@ -5,24 +5,36 @@ on:
     branches: [main]
 permissions:
   contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  build:
+  test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { store: [Play, Solana] }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - name: Test and photograph every screen
-        run: gradle --no-daemon testPlayDebugUnitTest testSolanaDebugUnitTest
+        run: gradle --no-daemon test${{ matrix.store }}DebugUnitTest
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: screens
+          name: screens-${{ matrix.store }}
           path: app/build/screens/**
           if-no-files-found: ignore
-      - name: Build
-        run: gradle --no-daemon assembleRelease bundlePlayRelease lintPlayRelease
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: gradle --no-daemon assembleRelease bundlePlayRelease lintPlayRelease
       - uses: actions/upload-artifact@v7
         with:
           name: orsako-android

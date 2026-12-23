@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -83,6 +84,8 @@ class ScreensTest {
         keep(Status.DEAD, taken, Kind.CRYPTO)
         compose.setContent { Main(home) }
         shoot("2-rope")
+        compose.onNodeWithText("Check a reason", useUnmergedTree = true).performScrollTo()
+        shoot("2-rope-end")
     }
 
     @Test

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -66,12 +68,14 @@ private class Swing {
 
 private val EDGE = 15.dp
 private val PEG = 16.dp
+/** From the knot on the rope down to the hole of the tag. */
+private val CORD = 30.dp
 private val HOLE = 16.dp
 
 private val Status.sag get() = when (this) {
-    Status.WEAKENED -> 62.dp
-    Status.DEAD -> 92.dp
-    else -> 28.dp
+    Status.WEAKENED -> 58.dp
+    Status.DEAD -> 62.dp
+    else -> 20.dp
 }
 
 @Composable
@@ -116,8 +120,9 @@ fun ReasonsScreen(home: Home) {
             Hanging(i, v.status, swings[i], { kick++ }) { ReasonTag(k, v) { home.open(k.asset, k) } }
         }
         Hanging(kept.size, Status.ALIVE, swings[kept.size], { kick++ }, last = true) {
-            EmptyTag(if (kept.isEmpty()) "Pick a coin or a stock and finish the sentence. We check it against published numbers." else "Hang up another one.") { home.tab = Tab.MARKET }
+            EmptyTag(if (kept.isEmpty()) "Finish the sentence “I hold it because”. We check it against published numbers." else "Hang up another one.") { home.tab = Tab.MARKET }
         }
+        if (kept.isEmpty()) Starters(home)
         Spacer(Modifier.height(28.dp))
     }
 }
@@ -160,7 +165,7 @@ private fun Hanging(row: Int, status: Status, swing: Swing, onTouch: () -> Unit,
     val right = row % 2 == 0
     Box(
         Modifier.fillMaxWidth().drawBehind { stretch(right, status, last) }
-            .padding(start = 36.dp, end = 36.dp, top = PEG + status.sag - HOLE, bottom = 22.dp),
+            .padding(start = 36.dp, end = 36.dp, top = PEG + status.sag, bottom = 24.dp),
     ) {
         Box(
             Modifier.pointerInput(swing) {
@@ -170,9 +175,17 @@ private fun Hanging(row: Int, status: Status, swing: Swing, onTouch: () -> Unit,
                     onTouch()
                 }
             }.graphicsLayer {
-                transformOrigin = TransformOrigin(0.5f, HOLE.toPx() / size.height.coerceAtLeast(1f))
-                rotationZ = swing.angle + if (status == Status.DEAD) (if (right) -4f else 4f) else 0f
-            },
+                transformOrigin = TransformOrigin(0.5f, 0f)
+                rotationZ = swing.angle + if (status == Status.DEAD) (if (right) -5f else 5f) else 0f
+            }.drawWithContent {
+                drawContent()
+                val x = size.width / 2
+                val hole = Offset(x, CORD.toPx())
+                // A tag that fell still has its cord, but nothing holds the other end.
+                val top = if (status == Status.DEAD) Offset(x + 26.dp.toPx(), 4.dp.toPx()) else Offset(x, 0f)
+                drawPath(Path().apply { moveTo(hole.x, hole.y); quadraticTo(x, CORD.toPx() * 0.4f, top.x, top.y) }, Snow, style = Stroke(3.5.dp.toPx(), cap = StrokeCap.Round))
+                if (status != Status.DEAD) knot(top)
+            }.padding(top = CORD - HOLE),
         ) { content() }
     }
 }
@@ -202,10 +215,12 @@ private fun DrawScope.stretch(right: Boolean, status: Status, last: Boolean) {
             quadraticTo(to - way * near, y + sag * 0.55f, to, y)
         }, unsure = status == Status.UNKNOWN || status == Status.EXPIRED)
     }
-    for (x in listOf(from, to)) {
-        drawCircle(Snow, 8.dp.toPx(), Offset(x, y))
-        drawCircle(Night, 3.5.dp.toPx(), Offset(x, y))
-    }
+    for (x in listOf(from, to)) knot(Offset(x, y))
+}
+
+private fun DrawScope.knot(at: Offset) {
+    drawCircle(Snow, 8.dp.toPx(), at)
+    drawCircle(Night, 3.5.dp.toPx(), at)
 }
 
 @Composable
@@ -219,6 +234,27 @@ private fun ReasonTag(k: Kept, v: Verdict, onOpen: () -> Unit) {
         v.measured?.let {
             val now = if (k.reason.test.dollars) amount(k.reason.evidence, it) else change(it)
             Words("Newest number: $now", type(15, 660, color = Ink), Modifier.padding(top = 12.dp))
+        }
+    }
+}
+
+/** For someone who has nothing on the rope yet: real assets to try it with. */
+@Composable
+private fun Starters(home: Home) {
+    val some = remember(home.market) { listOf("BTC", "ETH", "AAVE", "NVDA").mapNotNull { t -> home.market.firstOrNull { it.asset.ticker == t } } }
+    if (some.isEmpty()) return
+    Words("Or start with one of these", type(17, 560, color = Soft), Modifier.padding(start = 20.dp, top = 6.dp, bottom = 12.dp))
+    for (pair in some.chunked(2)) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 10.dp), Arrangement.spacedBy(10.dp)) {
+        for (q in pair) {
+            val g = q.source.periods.last().growth ?: 0.0
+            val color = if (g > 0) Status.ALIVE.color else Status.DEAD.color
+            Column(Modifier.weight(1f).press(label = "Check") { home.open(q.asset) }.background(Raised, RoundedCornerShape(24.dp)).padding(18.dp)) {
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Words(q.asset.ticker, type(22, 780, 112f))
+                    Words(change(g), type(16, 680, color = color))
+                }
+                Thread(q.source.periods.map { it.usd }, color, Modifier.padding(top = 10.dp).fillMaxWidth().height(40.dp))
+            }
         }
     }
 }
