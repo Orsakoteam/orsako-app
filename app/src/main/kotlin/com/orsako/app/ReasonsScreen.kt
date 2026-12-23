@@ -74,7 +74,7 @@ private val HOLE = 16.dp
 
 private val Status.sag get() = when (this) {
     Status.WEAKENED -> 58.dp
-    Status.DEAD -> 62.dp
+    Status.DEAD -> 82.dp
     else -> 20.dp
 }
 
@@ -176,7 +176,7 @@ private fun Hanging(row: Int, status: Status, swing: Swing, onTouch: () -> Unit,
                 }
             }.graphicsLayer {
                 transformOrigin = TransformOrigin(0.5f, 0f)
-                rotationZ = swing.angle + if (status == Status.DEAD) (if (right) -5f else 5f) else 0f
+                rotationZ = swing.angle + if (status == Status.DEAD) (if (right) -4f else 4f) else 0f
             }.drawWithContent {
                 drawContent()
                 val x = size.width / 2
@@ -233,7 +233,9 @@ private fun ReasonTag(k: Kept, v: Verdict, onOpen: () -> Unit) {
         Words(k.reason.statement, type(17, 520, color = Ink), Modifier.padding(top = 8.dp))
         v.measured?.let {
             val now = if (k.reason.test.dollars) amount(k.reason.evidence, it) else change(it)
-            Words("Newest number: $now", type(15, 660, color = Ink), Modifier.padding(top = 12.dp))
+            // A dead reason stays with the number that broke it, whatever came later.
+            val label = if (v.status == Status.DEAD && v.period != null) "Broke in ${v.period.end.nice(MONTH)}" else "Newest number"
+            Words("$label: $now", type(15, 660, color = Ink), Modifier.padding(top = 12.dp))
         }
     }
 }
@@ -263,7 +265,8 @@ private fun Starters(home: Home) {
 private fun EmptyTag(text: String, onAdd: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().press(onClick = onAdd).clip(Tag()).background(Night).drawBehind {
-            drawOutline(Tag().createOutline(size, layoutDirection, this), Snow, style = Stroke(4.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(), 8.dp.toPx()))))
+            drawOutline(Tag(hole = false).createOutline(size, layoutDirection, this), Snow, style = Stroke(4.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(), 8.dp.toPx()))))
+            drawCircle(Snow, 7.dp.toPx(), Offset(size.width / 2, HOLE.toPx()), style = Stroke(2.dp.toPx()))
         }.padding(start = 22.dp, end = 22.dp, top = 40.dp, bottom = 24.dp),
     ) {
         Words(text, type(18, 520))

@@ -47,11 +47,10 @@ fun smooth(points: List<Offset>) = Path().apply {
 }
 
 /** The shape of a luggage tag, with its hole at the top. */
-class Tag(private val corner: Float = 26f) : Shape {
+class Tag(private val corner: Float = 26f, private val hole: Boolean = true) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = with(density) {
         val cut = corner.dp.toPx()
         val r = 16.dp.toPx()
-        val hole = 6.dp.toPx()
         val body = Path().apply {
             moveTo(cut, 0f)
             lineTo(size.width - cut, 0f)
@@ -63,7 +62,8 @@ class Tag(private val corner: Float = 26f) : Shape {
             lineTo(0f, cut * 0.8f)
             close()
         }
-        val ring = Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(size.width / 2, 16.dp.toPx()), hole)) }
+        if (!hole) return Outline.Generic(body)
+        val ring = Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(size.width / 2, 16.dp.toPx()), 6.dp.toPx())) }
         Outline.Generic(Path.combine(androidx.compose.ui.graphics.PathOperation.Difference, body, ring))
     }
 }

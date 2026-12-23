@@ -73,8 +73,8 @@ import kotlin.math.abs
 import kotlin.math.round
 
 private val DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
-private val MONTH = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH)
-private fun String.nice(how: DateTimeFormatter = DAY) = LocalDate.parse(this).format(how)
+val MONTH: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH)
+fun String.nice(how: DateTimeFormatter = DAY) = LocalDate.parse(this).format(how)
 private fun round2(n: Double) = BigDecimal(n).round(MathContext(2)).toDouble()
 
 private val ISO = Regex("\\d{4}-\\d{2}-\\d{2}")
