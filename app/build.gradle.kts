@@ -7,7 +7,7 @@ val keyFile: String? = System.getenv("ORSAKO_KEY_FILE")
 
 android {
     namespace = "com.orsako.app"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig {
         applicationId = "com.orsako.app"
         minSdk = 26
