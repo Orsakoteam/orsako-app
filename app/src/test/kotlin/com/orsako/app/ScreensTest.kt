@@ -39,7 +39,7 @@ class ScreensTest {
         home = Home(Orsako(folder), Shelf(File(folder, "reasons.json")), MainScope())
         home.market = readMarket(resource("market.json"))
         home.assets = home.market.map { it.asset }
-        home.models = listOf(Ai("a", "GPT-5 mini", "OpenAI"), Ai("b", "Gemini Flash", "Google"), Ai("c", "DeepSeek", "DeepSeek"))
+        home.models = listOf(Ai("anthropic/claude-haiku-5.5", "Claude Haiku 5.5", "Anthropic"), Ai("deepseek/deepseek-v4.1-flash", "DeepSeek V4.1 Flash", "DeepSeek"), Ai("openai/gpt-6.1-terra", "GPT-6.1 Terra", "OpenAI"), Ai("google/gemini-4-hydrogen", "Gemini 4 Hydrogen", "Google"), Ai("x-ai/grok-4.7", "Grok 4.7", "xAI"))
         home.model = home.models.first()
     }
 
@@ -94,7 +94,7 @@ class ScreensTest {
         compose.setContent { Main(home) }
         shoot("3-check")
         home.draft!!.rule(Rule.GROW)
-        home.draft!!.amount = 900.0
+        home.draft!!.amount = 40.0
         shoot("4-check-weak")
     }
 
@@ -144,8 +144,10 @@ class ScreensTest {
         shoot("7-ask")
         val q = quote("AAVE")
         val r = makeReason("AAVE", q.source.evidence, Rule.GROW, 0.0, today())
-        home.said += Said(true, "Is Aave earning more than last month?")
-        home.said += Said(false, "An example answer, to see how it looks.", Reply("", listOf(r.statement to judge(r, q.source.periods, today()).status), listOf("\$42")))
+        home.said += Said(true, "Is Aave revenue growing?")
+        // A real answer from 24 December 2026, cut to its first two sentences.
+        val text = "Our rule says the reason holds. Aave's revenue grew 38.3% in the month ending 2026-11-30, compared with the daily average of the three months before."
+        home.said += Said(false, text, Reply(text, listOf(r.statement to judge(r, q.source.periods, today()).status), emptyList()))
         shoot("8-answer")
     }
 
